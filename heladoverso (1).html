@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>El Heladoverso de Luisa</title>
+<style>
+  :root{
+    --void: #170d08;
+    --void2: #2b1710;
+    --cocoa: #6b3f1d;
+    --milk: #c9915a;
+    --cream: #fff3e0;
+    --caramel: #e8a34c;
+    --strawberry: #ff8fb1;
+    --mint: #8fe3c7;
+    --gold: #ffd966;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{
+    height:100%; width:100%;
+    background: var(--void);
+    overflow:hidden;
+    font-family: 'Quicksand', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @font-face{ font-family:'Baloo 2'; src: local('Baloo 2'); }
+  #bg-canvas{ position:fixed; inset:0; z-index:0; touch-action:none; }
+
+  .cocoa-glow{
+    position:fixed; inset:0; z-index:1; pointer-events:none;
+    background:
+      radial-gradient(ellipse 55% 40% at 25% 20%, rgba(107,63,29,0.35), transparent 60%),
+      radial-gradient(ellipse 50% 35% at 80% 75%, rgba(232,163,76,0.15), transparent 60%),
+      radial-gradient(ellipse 70% 55% at 50% 100%, rgba(255,143,177,0.12), transparent 65%);
+    animation: drift 36s ease-in-out infinite alternate;
+  }
+  @keyframes drift{ 0%{transform:scale(1) translate(0,0);} 100%{transform:scale(1.15) translate(-2%,-1.5%);} }
+
+  .screen{
+    position:fixed; inset:0; z-index:10;
+    display:flex; align-items:center; justify-content:center;
+    opacity:0; pointer-events:none;
+    transition:opacity 1s ease;
+    padding:24px; text-align:center;
+  }
+  .screen.active{ opacity:1; pointer-events:auto; }
+
+  #loading .spoon{
+    width:54px; height:54px; border-radius:50%;
+    border:5px solid rgba(255,243,224,0.15);
+    border-top-color: var(--caramel);
+    animation:spin 1s linear infinite; margin:0 auto 18px;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+  #loading p{ color:var(--cream); font-family:'Baloo 2',sans-serif; font-size:18px; letter-spacing:.5px; }
+
+  #gate .gate-inner{ max-width:440px; }
+  .eyebrow{
+    color: var(--caramel); font-size:13px; letter-spacing:3px; text-transform:uppercase;
+    margin-bottom:14px; font-weight:600;
+  }
+  #gate h1{
+    font-family:'Baloo 2',sans-serif; color:var(--cream); font-size:clamp(26px,7vw,38px);
+    margin-bottom:18px; text-shadow:0 0 30px rgba(232,163,76,0.25);
+  }
+  #gate p.gate-q{
+    color:#e8dcc8; font-size:clamp(16px,4.2vw,19px); line-height:1.6; margin-bottom:32px;
+  }
+  .gate-buttons{ display:flex; gap:16px; justify-content:center; flex-wrap:wrap; }
+  .btn{
+    font-family:'Baloo 2',sans-serif; font-size:17px; font-weight:600;
+    padding:14px 30px; border-radius:999px; border:none; cursor:pointer;
+    min-height:48px; min-width:120px;
+    transition:transform .2s ease, box-shadow .2s ease;
+  }
+  .btn:active{ transform:scale(0.95); }
+  .btn-yes{ background:linear-gradient(135deg,var(--caramel),var(--strawberry)); color:#2b1710; box-shadow:0 6px 20px rgba(232,163,76,0.35); }
+  .btn-no{ background:rgba(255,243,224,0.08); color:var(--cream); border:1.5px solid rgba(255,243,224,0.25); }
+
+  #reveal h2{
+    font-family:'Baloo 2',sans-serif; color:var(--cream); font-size:clamp(28px,8vw,46px);
+    text-shadow:0 0 40px rgba(255,143,177,0.35);
+  }
+
+  #hud{
+    position:fixed; top:0; left:0; right:0; z-index:5;
+    display:flex; justify-content:space-between; align-items:flex-start;
+    padding:18px; pointer-events:none; opacity:0; transition:opacity 1.2s ease;
+  }
+  #hud.active{ opacity:1; }
+  #hud .title{
+    font-family:'Baloo 2',sans-serif; color:var(--cream); font-size:15px;
+    background:rgba(23,13,8,0.55); padding:8px 16px; border-radius:999px;
+    border:1px solid rgba(255,243,224,0.15); backdrop-filter:blur(6px);
+  }
+  #hud .hint{
+    font-size:12px; color:#d8c5ac; background:rgba(23,13,8,0.5); padding:6px 12px;
+    border-radius:999px; margin-top:6px; display:block;
+  }
+  #mute-btn{
+    pointer-events:auto; cursor:pointer; width:42px; height:42px; border-radius:50%;
+    background:rgba(23,13,8,0.55); border:1px solid rgba(255,243,224,0.15);
+    color:var(--cream); font-size:18px; display:flex; align-items:center; justify-content:center;
+    backdrop-filter:blur(6px);
+  }
+
+  #msg-modal{
+    position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center;
+    background:rgba(23,13,8,0.72); opacity:0; pointer-events:none; transition:opacity .35s ease;
+    padding:24px; backdrop-filter:blur(4px);
+  }
+  #msg-modal.active{ opacity:1; pointer-events:auto; }
+  #msg-card{
+    max-width:380px; background:linear-gradient(160deg,#2b1710,#3d2317);
+    border:1.5px solid rgba(255,214,102,0.3); border-radius:26px; padding:34px 28px;
+    text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.5);
+    transform:scale(0.85); transition:transform .35s cubic-bezier(.34,1.56,.64,1);
+  }
+  #msg-modal.active #msg-card{ transform:scale(1); }
+  #msg-card .flavor{ font-size:34px; margin-bottom:12px; }
+  #msg-card p{ color:var(--cream); font-family:'Baloo 2',sans-serif; font-size:clamp(17px,4.5vw,20px); line-height:1.55; margin-bottom:22px; }
+  #msg-card button{
+    font-family:'Quicksand',sans-serif; font-weight:700; color:#2b1710;
+    background:var(--caramel); border:none; border-radius:999px; padding:10px 28px;
+    font-size:15px; cursor:pointer; min-height:44px;
+  }
+
+  #err-banner{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:30;
+    background:#3d2317; color:var(--cream); padding:12px 20px; border-radius:14px;
+    display:none; font-size:14px; text-align:center; max-width:90vw;
+  }
+  #err-banner button{ margin-top:8px; display:block; margin-left:auto; margin-right:auto; }
+
+  @media (prefers-reduced-motion: reduce){
+    .cocoa-glow{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="cocoa-glow"></div>
+
+<div id="loading" class="screen active">
+  <div>
+    <div class="spoon"></div>
+    <p>Preparando tu helado…</p>
+  </div>
+</div>
+
+<div id="gate" class="screen">
+  <div class="gate-inner">
+    <div class="eyebrow">Un mensaje para ti</div>
+    <h1>Luisa…</h1>
+    <p class="gate-q">¿Te acuerdas que te prometí un helado? 🍦<br><br>
+    Como ya te vas de viaje y no te lo puedo dar en persona, te tengo uno virtual que nunca se derrite. ¿Lo abres?</p>
+    <div class="gate-buttons">
+      <button class="btn btn-yes" id="btn-yes">Sí, ábrelo</button>
+      <button class="btn btn-no" id="btn-no">Ahora no</button>
+    </div>
+  </div>
+</div>
+
+<div id="reveal" class="screen">
+  <h2>Este helado<br>es solo para ti, Luisa</h2>
+</div>
+
+<div id="hud">
+  <div class="title">El Heladoverso de Luisa<span class="hint">Arrastra para girar · toca un helado</span></div>
+  <div id="mute-btn">🔊</div>
+</div>
+
+<div id="msg-modal">
+  <div id="msg-card">
+    <div class="flavor" id="msg-flavor">🍫</div>
+    <p id="msg-text"></p>
+    <button id="msg-close">Cerrar</button>
+  </div>
+</div>
+
+<div id="err-banner">
+  No se pudo cargar el universo 3D.
+  <button class="btn btn-yes" id="retry-btn">Reintentar</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+  var canvas = document.getElementById('bg-canvas');
+  var errBanner = document.getElementById('err-banner');
+
+  function showError(){
+    document.getElementById('loading').classList.remove('active');
+    errBanner.style.display = 'block';
+  }
+
+  document.getElementById('retry-btn').addEventListener('click', function(){
+    location.reload();
+  });
+
+  if (typeof THREE === 'undefined' || typeof THREE.OrbitControls === 'undefined') {
+    showError();
+    return;
+  }
+
+  // ---------- Audio (Web Audio API, no external files) ----------
+  var audioCtx = null, masterGain = null, ambienceNodes = [], muted = false;
+
+  function initAudio(){
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.35;
+    masterGain.connect(audioCtx.destination);
+    startAmbience();
+  }
+
+  function startAmbience(){
+    var freqs = [130.81, 164.81, 196.00, 261.63]; // warm chord, C major-ish
+    freqs.forEach(function(f, i){
+      var osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      var gain = audioCtx.createGain();
+      gain.gain.value = 0.05 / (i+1);
+      var lfo = audioCtx.createOscillator();
+      lfo.frequency.value = 0.08 + i*0.02;
+      var lfoGain = audioCtx.createGain();
+      lfoGain.gain.value = 3;
+      lfo.connect(lfoGain);
+      lfoGain.connect(osc.frequency);
+      var filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 800;
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      osc.start(); lfo.start();
+      ambienceNodes.push(osc, lfo);
+    });
+  }
+
+  function playPop(){
+    if (!audioCtx || muted) return;
+    var osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    var gain = audioCtx.createGain();
+    var now = audioCtx.currentTime;
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.exponentialRampToValueAtTime(880, now + 0.12);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.25, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+    osc.connect(gain); gain.connect(masterGain);
+    osc.start(now); osc.stop(now + 0.45);
+  }
+
+  document.getElementById('mute-btn').addEventListener('click', function(){
+    muted = !muted;
+    this.textContent = muted ? '🔇' : '🔊';
+    if (masterGain) masterGain.gain.value = muted ? 0 : 0.35;
+  });
+
+  // ---------- Gate flow ----------
+  var loadingEl = document.getElementById('loading');
+  var gateEl = document.getElementById('gate');
+  var revealEl = document.getElementById('reveal');
+  var hudEl = document.getElementById('hud');
+
+  setTimeout(function(){
+    loadingEl.classList.remove('active');
+    gateEl.classList.add('active');
+  }, 1400);
+
+  document.getElementById('btn-no').addEventListener('click', function(){
+    document.querySelector('#gate .gate-q').innerHTML = 'Tranquila, aquí va a estar esperándote cuando quieras abrirlo 🍦';
+    document.querySelector('.gate-buttons').style.display = 'none';
+  });
+
+  document.getElementById('btn-yes').addEventListener('click', function(){
+    initAudio();
+    gateEl.classList.remove('active');
+    revealEl.classList.add('active');
+    setTimeout(function(){
+      revealEl.classList.remove('active');
+      hudEl.classList.add('active');
+      startScene();
+    }, 2200);
+  });
+
+  // ---------- Three.js scene ----------
+  var renderer, scene, camera, controls, raycaster, mouse;
+  var scoops = [];
+  var clock = new THREE.Clock();
+  var started = false;
+
+  var centerFlavor = { flavor:'🍫', color:0x5a3320, dark:true, ridges:6, text:'Luisa, gracias por darme el empujoncito con Camila. Sin ti esto no habría empezado.' };
+
+  var messages = [
+    { flavor:'🟫', color:0x4a2c1d, dark:true, ridges:5, text:'Sé que te ibas de viaje y no alcancé a darte el helado de verdad… así que aquí tienes uno que nunca se derrite.' },
+    { flavor:'🍓', color:0xff8fb1, dark:false, ridges:8, text:'Eres una de las personas más chéveres que conozco, Luisa.' },
+    { flavor:'🍦', color:0xfff3e0, dark:false, ridges:7, text:'Que tu viaje esté lleno de aventuras nuevas y momentos increíbles.' },
+    { flavor:'🌿', color:0x8fe3c7, dark:false, ridges:8, text:'Cuando vuelvas, te debo el helado real. ¿Trato?' },
+    { flavor:'🍮', color:0xe8a34c, dark:false, ridges:6, text:'Gracias por ser tan buena amiga. ¡Buen viaje, Luisa!' },
+    { flavor:'🍪', color:0xe8dcc8, dark:false, ridges:7, text:'Este heladoverso es solo tuyo, Luisa. Cuídate mucho en el viaje.' }
+  ];
+
+  // ----- Canvas-generated textures (no external images needed) -----
+  var waffleTexCache = null;
+  function getWaffleTexture(){
+    if (waffleTexCache) return waffleTexCache;
+    var c = document.createElement('canvas');
+    c.width = 256; c.height = 256;
+    var ctx = c.getContext('2d');
+    var grad = ctx.createLinearGradient(0,0,256,256);
+    grad.addColorStop(0, '#e0b077');
+    grad.addColorStop(1, '#c9915a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,256,256);
+    ctx.strokeStyle = 'rgba(107,63,29,0.55)';
+    ctx.lineWidth = 2.5;
+    var step = 22;
+    for (var i=-256;i<512;i+=step){
+      ctx.beginPath(); ctx.moveTo(i,0); ctx.lineTo(i+256,256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i+256,0); ctx.lineTo(i,256); ctx.stroke();
+    }
+    var tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2,2);
+    waffleTexCache = tex;
+    return tex;
+  }
+
+  function makeCone(scale){
+    var group = new THREE.Group();
+    var coneGeo = new THREE.ConeGeometry(0.55*scale, 1.15*scale, 32, 8);
+    var coneMat = new THREE.MeshStandardMaterial({
+      map: getWaffleTexture(), color:0xffffff, roughness:0.75, metalness:0.04
+    });
+    var cone = new THREE.Mesh(coneGeo, coneMat);
+    cone.position.y = -0.58*scale;
+    cone.rotation.x = Math.PI;
+    group.add(cone);
+    return group;
+  }
+
+  // Perturbs a sphere's vertices to fake a soft-serve swirl silhouette
+  function makeSwirlGeometry(radius, ridgeCount, scale){
+    var geo = new THREE.SphereGeometry(radius, 40, 30);
+    var pos = geo.attributes.position;
+    var v = new THREE.Vector3();
+    for (var i=0;i<pos.count;i++){
+      v.fromBufferAttribute(pos, i);
+      var angle = Math.atan2(v.z, v.x);
+      var heightFrac = (v.y / radius + 1) / 2; // 0 bottom .. 1 top
+      var ridge = Math.cos(angle*ridgeCount) * 0.055 * (0.3 + heightFrac*0.9);
+      var taper = 0.72 + heightFrac*0.5; // narrower toward top like a soft-serve peak
+      var xz = Math.sqrt(v.x*v.x + v.z*v.z);
+      var newXz = (xz + ridge) * taper;
+      var factor = xz > 0.0001 ? newXz/xz : 1;
+      v.x *= factor; v.z *= factor;
+      v.y *= 1.15; // elongate into a peak
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function makeScoop(data, orbitRadius, orbitSpeed, scale){
+    var group = makeCone(scale);
+
+    var scoopGeo = makeSwirlGeometry(0.6*scale, data.ridges || 7, scale);
+    var scoopMat = new THREE.MeshPhysicalMaterial({
+      color: data.color,
+      roughness: data.dark ? 0.32 : 0.4,
+      metalness: 0.05,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.25,
+      emissive: data.color,
+      emissiveIntensity: data.dark ? 0.05 : 0.1
+    });
+    var scoop = new THREE.Mesh(scoopGeo, scoopMat);
+    scoop.position.y = 0.35*scale;
+    group.add(scoop);
+
+    // Melting drips around the rim
+    var dripCount = 4;
+    for (var d=0; d<dripCount; d++){
+      var a = (d/dripCount)*Math.PI*2 + Math.random()*0.4;
+      var dripGeo = new THREE.ConeGeometry(0.06*scale, 0.22*scale, 8);
+      var dripMat = new THREE.MeshPhysicalMaterial({ color:data.color, roughness:0.2, clearcoat:0.8, metalness:0.05 });
+      var drip = new THREE.Mesh(dripGeo, dripMat);
+      var rim = 0.5*scale;
+      drip.position.set(Math.cos(a)*rim, -0.15*scale, Math.sin(a)*rim);
+      drip.rotation.x = Math.PI;
+      group.add(drip);
+    }
+
+    var cherryGeo = new THREE.SphereGeometry(0.13*scale, 16, 16);
+    var cherryMat = new THREE.MeshPhysicalMaterial({ color:0xd6284a, roughness:0.15, clearcoat:0.9, metalness:0.1 });
+    var cherry = new THREE.Mesh(cherryGeo, cherryMat);
+    cherry.position.y = 1.05*scale;
+    group.add(cherry);
+    var stemGeo = new THREE.CylinderGeometry(0.014*scale,0.014*scale,0.14*scale,6);
+    var stemMat = new THREE.MeshStandardMaterial({ color:0x3d6b2f, roughness:0.6 });
+    var stem = new THREE.Mesh(stemGeo, stemMat);
+    stem.position.y = 1.16*scale;
+    group.add(stem);
+
+    group.userData = { data: data, hit: scoop, orbitRadius: orbitRadius, orbitSpeed: orbitSpeed, orbitOffset: Math.random()*Math.PI*2, bobOffset: Math.random()*Math.PI*2 };
+    scoop.userData.parentGroup = group;
+    cherry.userData.parentGroup = group;
+    return group;
+  }
+
+  function buildOrbitRing(radius){
+    var pts = [];
+    for (var i=0;i<=64;i++){
+      var a = (i/64)*Math.PI*2;
+      pts.push(new THREE.Vector3(Math.cos(a)*radius, 0, Math.sin(a)*radius));
+    }
+    var geo = new THREE.BufferGeometry().setFromPoints(pts);
+    var mat = new THREE.LineBasicMaterial({ color:0x6b3f1d, transparent:true, opacity:0.35 });
+    return new THREE.LineLoop(geo, mat);
+  }
+
+  function buildSprinkles(){
+    var count = 900;
+    var geo = new THREE.BufferGeometry();
+    var positions = new Float32Array(count*3);
+    var colors = new Float32Array(count*3);
+    var palette = [
+      new THREE.Color(0xfff3e0), new THREE.Color(0xe8a34c),
+      new THREE.Color(0xff8fb1), new THREE.Color(0x8fe3c7),
+      new THREE.Color(0xc9915a)
+    ];
+    for (var i=0;i<count;i++){
+      var r = 14 + Math.random()*22;
+      var theta = Math.random()*Math.PI*2;
+      var phi = Math.acos((Math.random()*2)-1);
+      positions[i*3] = r * Math.sin(phi) * Math.cos(theta);
+      positions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+      positions[i*3+2] = r * Math.cos(phi);
+      var c = palette[Math.floor(Math.random()*palette.length)];
+      colors[i*3] = c.r; colors[i*3+1] = c.g; colors[i*3+2] = c.b;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(positions,3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors,3));
+    var mat = new THREE.PointsMaterial({ size:0.18, vertexColors:true, transparent:true, opacity:0.85 });
+    return new THREE.Points(geo, mat);
+  }
+
+  function startScene(){
+    if (started) return;
+    started = true;
+    try {
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 200);
+      camera.position.set(0, 7, 20);
+
+      renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias:true, alpha:true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.minDistance = 6;
+      controls.maxDistance = 42;
+      controls.autoRotate = true;
+      controls.autoRotateSpeed = 0.4;
+      controls.enablePan = false;
+
+      scene.add(new THREE.AmbientLight(0xffe8cc, 0.4));
+
+      // 3-point lighting for a glossier, more professional render
+      var keyLight = new THREE.DirectionalLight(0xfff1d6, 1.5);
+      keyLight.position.set(8, 12, 6);
+      scene.add(keyLight);
+
+      var fillLight = new THREE.DirectionalLight(0xbcd7ff, 0.5);
+      fillLight.position.set(-10, 4, -6);
+      scene.add(fillLight);
+
+      var rimLight = new THREE.PointLight(0xffd966, 1.2, 40);
+      rimLight.position.set(0, -6, -10);
+      scene.add(rimLight);
+
+      var sunLight = new THREE.PointLight(0xffd966, 2.4, 60);
+      sunLight.position.set(0,0,0);
+      scene.add(sunLight);
+
+      scene.add(buildSprinkles());
+
+      // Central chocolate scoop (bigger, also tappable)
+      var sun = makeScoop(centerFlavor, 0, 0, 2.6);
+      scene.add(sun);
+      scoops.push(sun);
+
+      var radii = [6, 8.4, 10.8, 13.2, 15.6, 18];
+      messages.forEach(function(data, i){
+        var radius = radii[i % radii.length];
+        var speed = 0.16 - i*0.015;
+        var s = makeScoop(data, radius, speed, 1);
+        scene.add(s);
+        scene.add(buildOrbitRing(radius));
+        scoops.push(s);
+      });
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      function onTap(clientX, clientY){
+        mouse.x = (clientX/window.innerWidth)*2 - 1;
+        mouse.y = -(clientY/window.innerHeight)*2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        var hits = raycaster.intersectObjects(scoops.map(function(g){ return g.userData.hit; }));
+        if (hits.length){
+          var group = hits[0].object.userData.parentGroup;
+          openMessage(group.userData.data);
+        }
+      }
+
+      renderer.domElement.addEventListener('click', function(e){ onTap(e.clientX, e.clientY); });
+      renderer.domElement.addEventListener('touchend', function(e){
+        if (e.changedTouches && e.changedTouches.length){
+          var t = e.changedTouches[0];
+          onTap(t.clientX, t.clientY);
+        }
+      });
+
+      window.addEventListener('resize', function(){
+        camera.aspect = window.innerWidth/window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate();
+    } catch(e){
+      showError();
+    }
+  }
+
+  function animate(){
+    requestAnimationFrame(animate);
+    var t = clock.getElapsedTime();
+    scoops.forEach(function(group){
+      var u = group.userData;
+      var angle = u.orbitOffset + t*u.orbitSpeed;
+      group.position.x = Math.cos(angle)*u.orbitRadius;
+      group.position.z = Math.sin(angle)*u.orbitRadius;
+      group.position.y = Math.sin(t*0.6 + u.bobOffset)*0.4;
+      group.rotation.y += 0.006;
+    });
+    controls.update();
+    renderer.render(scene, camera);
+  }
+
+  // ---------- Message modal ----------
+  var modal = document.getElementById('msg-modal');
+  var msgFlavor = document.getElementById('msg-flavor');
+  var msgText = document.getElementById('msg-text');
+
+  function openMessage(data){
+    msgFlavor.textContent = data.flavor;
+    msgText.textContent = data.text;
+    modal.classList.add('active');
+    playPop();
+    if (controls) controls.autoRotate = false;
+  }
+  document.getElementById('msg-close').addEventListener('click', function(){
+    modal.classList.remove('active');
+    if (controls) controls.autoRotate = true;
+  });
+
+})();
+</script>
+</body>
+</html>
